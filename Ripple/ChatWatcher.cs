@@ -5,7 +5,7 @@ using System.Windows.Threading;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>
 /// Notices new messages in chat apps that bypass the Windows notification centre, such as WeChat.

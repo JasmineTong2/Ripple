@@ -5,7 +5,7 @@ using Microsoft.Win32;
 using NAudio.CoreAudioApi;
 using Windows.Devices.Enumeration;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>
 /// Reports devices being connected or disconnected, by cable or Bluetooth, and batteries running low.

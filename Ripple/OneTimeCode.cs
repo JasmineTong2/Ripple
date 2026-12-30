@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Island;
+namespace Ripple;
 
 internal static partial class OneTimeCode
 {

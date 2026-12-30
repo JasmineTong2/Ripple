@@ -1,6 +1,6 @@
 using Windows.UI;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>How the light around the pill looks.</summary>
 /// <param name="Colors">Five gradient colours.</param>

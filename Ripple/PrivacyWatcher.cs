@@ -3,7 +3,7 @@ using System.IO;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>Reports which apps are using the microphone or camera, from the same records as Windows' own privacy icon.</summary>
 internal sealed class PrivacyWatcher : IDisposable

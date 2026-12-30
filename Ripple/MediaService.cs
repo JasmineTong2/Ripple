@@ -10,7 +10,7 @@ using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
 using SessionManager = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager;
 using Status = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus;
 
-namespace Island;
+namespace Ripple;
 
 internal sealed record NowPlaying(string Title, string Artist, ImageSource? Cover, bool IsPlaying,
     bool CanPrevious, bool CanToggle, bool CanNext);

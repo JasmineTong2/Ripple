@@ -1,6 +1,6 @@
 using System.Windows.Threading;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>Reports whether a full-screen app covers the primary screen.</summary>
 internal sealed class FullscreenWatcher : IDisposable
@@ -8,7 +8,8 @@ internal sealed class FullscreenWatcher : IDisposable
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private nint _fullscreenWindow;
 
-    public event Action<bool>? Changed;
+    public bool IsFullscreen => _fullscreenWindow != 0;
+    public event Action? Changed;
 
     public void Start()
     {
@@ -21,7 +22,7 @@ internal sealed class FullscreenWatcher : IDisposable
         nint next = Find();
         bool changed = (next != 0) != (_fullscreenWindow != 0);
         _fullscreenWindow = next;
-        if (changed) Changed?.Invoke(next != 0);
+        if (changed) Changed?.Invoke();
     }
 
     private nint Find()

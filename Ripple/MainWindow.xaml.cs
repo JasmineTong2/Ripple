@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -9,7 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
-namespace Island;
+namespace Ripple;
 
 public partial class MainWindow : Window
 {
@@ -46,9 +47,14 @@ public partial class MainWindow : Window
     private bool _expanded, _animating, _hidden, _lightBackground, _copied;
     private long _lastFrame;
 
-    public MainWindow()
+    private readonly Settings _settings;
+
+    public MainWindow(Settings settings, ContextMenu menu)
     {
+        _settings = settings;
         InitializeComponent();
+        Pill.ContextMenu = menu;
+        _settings.PropertyChanged += (_, _) => ApplySettings();
         SetInk(Colors.White, Colors.White);
         _lightness.Tick += (_, _) => AdaptToBackground();
         _clock.Tick += (_, _) => UpdateClock();
@@ -59,7 +65,7 @@ public partial class MainWindow : Window
         _privacy.Changed += UpdatePrivacy;
         _volume.Changed += OnVolumeChanged;
         _media.Changed += UpdateMedia;
-        _fullscreen.Changed += SetHidden;
+        _fullscreen.Changed += UpdateHidden;
         UpdateClock();
         UpdateVolume();
         UpdateMedia();
@@ -78,6 +84,7 @@ public partial class MainWindow : Window
         // An owned window always stays above its owner, so the text can never fall behind the blur.
         new WindowInteropHelper(this).Owner = _backdrop.Hwnd;
 
+        _backdrop.SetLevels(_settings.GlassDensity, _settings.LightLevel);
         PlaceWindows();
         Native.SetVisible(_backdrop.Hwnd, true);
         _chats = new ChatWatcher(HwndSource.FromHwnd(_hwnd));
@@ -133,7 +140,7 @@ public partial class MainWindow : Window
 
     private void Retarget()
     {
-        bool notice = _notice != null, volume = _volumeHud.IsEnabled, media = !volume && _media.Current is { IsPlaying: true };
+        bool notice = _notice != null, volume = _volumeHud.IsEnabled, media = !volume && Playing is { IsPlaying: true };
         CompactVolume.Visibility = volume ? Visibility.Visible : Visibility.Collapsed;
         CompactMedia.Visibility = media ? Visibility.Visible : Visibility.Collapsed;
         CompactClock.Visibility = volume || media ? Visibility.Collapsed : Visibility.Visible;
@@ -226,6 +233,18 @@ public partial class MainWindow : Window
         _clock.Interval = TimeSpan.FromSeconds(60 - now.Second) - TimeSpan.FromMilliseconds(now.Millisecond - 20);
     }
 
+    private NowPlaying? Playing => _settings.Music ? _media.Current : null;
+
+    private void ApplySettings()
+    {
+        _backdrop.SetLevels(_settings.GlassDensity, _settings.LightLevel);
+        UpdateHidden();
+        UpdateMedia();
+        UpdatePrivacy();
+    }
+
+    private void UpdateHidden() => SetHidden(_settings.HideInFullscreen && _fullscreen.IsFullscreen);
+
     /// <summary>Hidden natively: WPF's own Hide would also drop the no-focus window setup.</summary>
     private void SetHidden(bool hidden)
     {
@@ -238,6 +257,17 @@ public partial class MainWindow : Window
     }
 
     private void OnNotice(Notice notice)
+    {
+        bool wanted = notice.Kind switch
+        {
+            NoticeKind.Device => _settings.Devices,
+            NoticeKind.LowBattery => _settings.LowBattery,
+            _ => _settings.Messages,
+        };
+        if (wanted) ShowNotice(_settings.Codes ? notice : notice with { Code = null });
+    }
+
+    internal void ShowNotice(Notice notice)
     {
         if (_hidden) return; // never interrupt full screen
         if (_notices.Count == 5) _notices.Dequeue();
@@ -265,7 +295,7 @@ public partial class MainWindow : Window
         NoticeView.BeginAnimation(OpacityProperty,
             new DoubleAnimation(1, TimeSpan.FromMilliseconds(180)) { BeginTime = TimeSpan.FromMilliseconds(90) });
         // A code stays longer: it takes a moment to switch to where it is needed.
-        _noticeTimer.Interval = TimeSpan.FromSeconds(_notice.Code != null ? 12 : _notice.Kind == NoticeKind.Device ? 3 : _notices.Count > 0 ? 2.5 : 5);
+        _noticeTimer.Interval = TimeSpan.FromSeconds(_notice.Code != null ? 12 : _notice.Kind == NoticeKind.Device ? 3 : _notices.Count > 0 ? 2.5 : _settings.MessageSeconds);
         _noticeTimer.Start();
         UpdateHalo();
         Retarget();
@@ -273,7 +303,7 @@ public partial class MainWindow : Window
 
     private Size NoticeSize => _notice is { Kind: not NoticeKind.Message } ? DeviceSize : MessageSize;
 
-    private bool InUse => _privacy.Camera.Count > 0 || _privacy.Microphone.Count > 0;
+    private bool InUse => _settings.PrivacyLight && (_privacy.Camera.Count > 0 || _privacy.Microphone.Count > 0);
 
     /// <summary>A notice comes first; without one, music gives the edge a faint light in the cover's colours.</summary>
     private void UpdateHalo() => _backdrop.SetHalo(
@@ -282,9 +312,9 @@ public partial class MainWindow : Window
         {
             NoticeKind.Device => HaloLook.Device,
             NoticeKind.LowBattery => HaloLook.LowBattery,
-            _ => HaloLook.Message,
+            _ => HaloLook.Message with { Ripple = _settings.Ripples },
         }
-        : _media.Current is { IsPlaying: true } now ? MusicLook(now.Cover)
+        : _settings.MusicLight && Playing is { IsPlaying: true } now ? MusicLook(now.Cover)
         : null);
 
     private HaloLook MusicLook(ImageSource? cover)
@@ -336,7 +366,7 @@ public partial class MainWindow : Window
 
     private void UpdateMedia()
     {
-        var now = _media.Current;
+        var now = Playing;
         MediaPanel.Visibility = now != null ? Visibility.Visible : Visibility.Collapsed;
         ClockPanel.Visibility = now != null ? Visibility.Collapsed : Visibility.Visible;
         if (now != null)
@@ -433,8 +463,4 @@ public partial class MainWindow : Window
         if (!_expanded) ShowNextNotice();
     }
 
-    // The island never takes focus, but a menu only closes on an outside click if its app is in the foreground.
-    private void Menu_Opened(object sender, RoutedEventArgs e) => Native.SetForegroundWindow(_hwnd);
-
-    private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 }

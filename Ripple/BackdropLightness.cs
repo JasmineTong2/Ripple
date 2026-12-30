@@ -1,4 +1,4 @@
-namespace Island;
+namespace Ripple;
 
 /// <summary>
 /// Measures how light the screen is around the pill, so its ink can stay readable on clear glass.

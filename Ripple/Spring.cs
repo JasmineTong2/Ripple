@@ -1,4 +1,4 @@
-namespace Island;
+namespace Ripple;
 
 /// <summary>A damped spring; a damping ratio below 1 gives the slight overshoot.</summary>
 internal sealed class Spring(double value, double stiffness, double dampingRatio)

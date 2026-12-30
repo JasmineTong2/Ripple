@@ -3,7 +3,7 @@ using System.Windows.Threading;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>
 /// Reports new notifications from the Windows notification centre.
@@ -22,7 +22,7 @@ internal sealed class ToastWatcher : IDisposable
     {
         if (await _listener.RequestAccessAsync() != UserNotificationListenerAccessStatus.Allowed)
         {
-            Received?.Invoke(new Notice("灵动岛", "无法读取通知", "请在 设置 > 隐私和安全性 > 通知 中允许访问", null));
+            Received?.Invoke(new Notice("Ripple", "无法读取通知", "请在 设置 > 隐私和安全性 > 通知 中允许访问", null));
             return;
         }
         _timer.Tick += (_, _) => Poll();

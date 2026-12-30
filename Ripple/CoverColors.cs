@@ -2,7 +2,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Color = Windows.UI.Color;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>Picks a few soft halo colours from an album cover.</summary>
 internal static class CoverColors

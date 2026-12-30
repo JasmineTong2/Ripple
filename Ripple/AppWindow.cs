@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>Finds the window of an app that is already running and brings it to the front.</summary>
 internal static class AppWindow

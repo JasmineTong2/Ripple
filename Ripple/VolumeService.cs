@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using NAudio.CoreAudioApi;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>Master volume of the default output device. Use from the UI thread; Changed is raised there.</summary>
 internal sealed class VolumeService : IDisposable

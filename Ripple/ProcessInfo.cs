@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 
-namespace Island;
+namespace Ripple;
 
 internal static class ProcessInfo
 {

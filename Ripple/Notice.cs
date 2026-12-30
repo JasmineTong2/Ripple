@@ -1,4 +1,4 @@
-namespace Island;
+namespace Ripple;
 
 internal enum NoticeKind { Message, Device, LowBattery }
 

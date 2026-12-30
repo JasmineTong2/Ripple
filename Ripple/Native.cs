@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Island;
+namespace Ripple;
 
 internal static partial class Native
 {

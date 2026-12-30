@@ -7,7 +7,7 @@ using Windows.UI.Composition;
 using Windows.UI.Composition.Desktop;
 using WinRT;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>
 /// A click-through window that draws only the glass pill: shadow, message halo, blur, tint, sheen, inner glow and bright rim.
@@ -29,6 +29,8 @@ internal sealed unsafe class FrostedBackdrop : IDisposable
     private readonly List<(ShapeVisual Layer, CompositionPropertySet State)> _ripples = [];
     private readonly List<(CompositionLinearGradientBrush Brush, byte Alpha)> _flowBrushes = [];
     private HaloLook? _look;
+    private double _glassDensity = 0.5, _lightLevel = 0.5; // 0 to 1, where 0.5 is as designed
+    private bool _lightBackground;
     private Color[] _shownColors = HaloLook.Default;
     private bool _disposed;
     private readonly CompositionColorGradientStop _tintTop, _tintBottom;
@@ -66,7 +68,7 @@ internal sealed unsafe class FrostedBackdrop : IDisposable
         Hwnd = Native.CreateWindowEx(
             Native.WS_EX_TOPMOST | Native.WS_EX_TRANSPARENT | Native.WS_EX_LAYERED | Native.WS_EX_TOOLWINDOW |
             Native.WS_EX_NOACTIVATE | Native.WS_EX_NOREDIRECTIONBITMAP,
-            "Static", "Island backdrop", Native.WS_POPUP, 0, 0, 1, 1, 0, 0, 0, 0);
+            "Static", "Ripple backdrop", Native.WS_POPUP, 0, 0, 1, 1, 0, 0, 0, 0);
         if (Hwnd == 0) throw new Win32Exception();
         Native.SetLayeredWindowAttributes(Hwnd, 0, 255, 2);
 
@@ -241,6 +243,21 @@ internal sealed unsafe class FrostedBackdrop : IDisposable
         _ripples.Add((layer, state));
     }
 
+    /// <summary>The user's choice of glass and light; see <see cref="Settings"/>.</summary>
+    public void SetLevels(double glassDensity, double lightLevel)
+    {
+        if (glassDensity != _glassDensity)
+        {
+            _glassDensity = glassDensity;
+            SetTheme(_lightBackground);
+        }
+        if (lightLevel != _lightLevel)
+        {
+            _lightLevel = lightLevel;
+            if (_look != null) Shine(_look);
+        }
+    }
+
     /// <summary>Lets the light around the pill rise, change smoothly into another look, or (null) sink away.</summary>
     public void SetHalo(HaloLook? look)
     {
@@ -270,10 +287,9 @@ internal sealed unsafe class FrostedBackdrop : IDisposable
             _flow.StartAnimation("Angle", turn);
         }
         if (_shownColors != look.Colors) ShowColors(look.Colors, animate: previous != null);
-        if (look.Ripple)
+        if (look.Ripple && _lightLevel > 0)
             for (int i = 0; i < _ripples.Count; i++) StartRipple(i);
-        Rise(_halo, look.Strength);
-        Rise(_haloEdge, look.EdgeStrength);
+        Shine(look);
         FadeTo(_shadow, 0.4f); // grey under the colours would make them look dirty
 
         void ShowColors(Color[] colors, bool animate)
@@ -290,22 +306,31 @@ internal sealed unsafe class FrostedBackdrop : IDisposable
                 }
         }
 
+        void FadeTo(Visual layer, float opacity)
+        {
+            var animation = _compositor.CreateScalarKeyFrameAnimation();
+            animation.InsertKeyFrame(1, opacity, calm);
+            animation.Duration = TimeSpan.FromMilliseconds(900);
+            layer.StartAnimation("Opacity", animation);
+        }
+    }
+
+    /// <summary>Brings the light to a look's strength, scaled by the user's choice.</summary>
+    private void Shine(HaloLook look)
+    {
+        var calm = _compositor.CreateCubicBezierEasingFunction(new Vector2(0.37f, 0), new Vector2(0.63f, 1));
+        Rise(_halo, look.Strength);
+        Rise(_haloEdge, look.EdgeStrength);
+
         void Rise(Visual layer, float strength)
         {
+            strength = Math.Min(strength * (float)_lightLevel * 2, 1);
             var animation = _compositor.CreateScalarKeyFrameAnimation();
             animation.InsertKeyFrame(0.14f, strength, calm);
             animation.InsertKeyFrame(0.57f, strength * 0.78f, calm); // one slow breath
             animation.InsertKeyFrame(1, strength, calm);
             animation.Duration = TimeSpan.FromSeconds(8);
             animation.DelayTime = TimeSpan.FromMilliseconds(200);
-            layer.StartAnimation("Opacity", animation);
-        }
-
-        void FadeTo(Visual layer, float opacity)
-        {
-            var animation = _compositor.CreateScalarKeyFrameAnimation();
-            animation.InsertKeyFrame(1, opacity, calm);
-            animation.Duration = TimeSpan.FromMilliseconds(900);
             layer.StartAnimation("Opacity", animation);
         }
     }
@@ -351,11 +376,14 @@ internal sealed unsafe class FrostedBackdrop : IDisposable
     /// <summary>Milky glass on light backgrounds, smoky glass on dark ones; the caller switches the ink to match.</summary>
     public void SetTheme(bool lightBackground, bool animate = true)
     {
+        _lightBackground = lightBackground;
         Set(_tintTop, lightBackground ? Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x38, 0x18, 0x1A, 0x22));
         Set(_tintBottom, lightBackground ? Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x66, 0x0C, 0x0E, 0x16));
 
         void Set(CompositionColorGradientStop stop, Color color)
         {
+            // From a third of the designed tint to nearly twice as much.
+            color.A = (byte)Math.Min(color.A * (0.3 + 1.4 * _glassDensity), 255);
             if (!animate) { stop.Color = color; return; }
             var animation = _compositor.CreateColorKeyFrameAnimation();
             animation.InsertKeyFrame(1, color);

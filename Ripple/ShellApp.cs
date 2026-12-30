@@ -6,7 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace Island;
+namespace Ripple;
 
 /// <summary>Icon and launch for an app known by exe path or by shell:AppsFolder\id.</summary>
 internal static partial class ShellApp
