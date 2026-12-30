@@ -52,6 +52,13 @@ public sealed class Settings : INotifyPropertyChanged
         return settings;
     }
 
+    /// <summary>Removes everything Ripple stored, for uninstalling.</summary>
+    public static void Delete()
+    {
+        try { Directory.Delete(Path.GetDirectoryName(FilePath)!, recursive: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // nothing there, or still in use
+    }
+
     public void Save()
     {
         _save?.Stop();

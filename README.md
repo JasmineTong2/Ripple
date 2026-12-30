@@ -26,3 +26,9 @@ dotnet build Ripple -c Release
 ```powershell
 dotnet run --project tools/IconMaker -- Ripple/Assets
 ```
+
+生成安装包（自带运行环境，输出到 `releases\Ripple-Setup-<版本>.exe`）：
+
+```powershell
+.\pack.ps1
+```
