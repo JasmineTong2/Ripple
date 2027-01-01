@@ -4,6 +4,14 @@
 
 Windows 11 屏幕顶部的一枚玻璃胶囊。平时显示时间，有事时轻轻荡开。
 
+![来消息时荡开涟漪](docs/images/v0.9.0/message.webp)
+
+![展开后的胶囊](docs/images/v0.10.0/open.png)
+
+当前版本 **0.10.0** · [版本记录与效果图](CHANGELOG.md)
+
+## 功能
+
 - **正在播放**：封面、歌名、切歌、拖动进度，多个播放器时可以选择控制哪一个；边缘流光取自专辑封面
 - **文件暂存**：把文件拖到胶囊上先放着，换个窗口再拖出来；只记住位置，不动原文件
 - **音量**：拖动、滚轮、静音
@@ -33,3 +41,10 @@ dotnet run --project tools/IconMaker -- Ripple/Assets
 ```powershell
 .\pack.ps1
 ```
+
+### 发布新版本
+
+1. 修改 `Ripple/Ripple.csproj` 里的 `Version`，以及本页的当前版本。
+2. 在 [CHANGELOG.md](CHANGELOG.md) 把“未发布”的内容归入新版本，效果图放进 `docs/images/v<版本>/`。
+3. 运行 `.\pack.ps1`，没有写版本记录时会停下来提醒。
+4. 提交后打标签并上传：`git tag -a v<版本> -m "Ripple <版本>"`，`git push origin main --follow-tags`。

@@ -5,6 +5,7 @@ function Invoke-Checked { & $args[0] $args[1..($args.Count - 1)]; if ($LASTEXITC
 
 $dotnet = "$env:ProgramFiles\dotnet\dotnet.exe"
 $version = ([xml](Get-Content Ripple\Ripple.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+if (-not (Select-String -Path CHANGELOG.md -SimpleMatch "## [$version]" -Quiet)) { throw "CHANGELOG.md has no entry for $version" }
 foreach ($old in 'build', 'releases') { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
 
 # Self-contained: the other computer does not need .NET.
