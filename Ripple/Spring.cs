@@ -10,6 +10,9 @@ internal sealed class Spring(double value, double stiffness, double dampingRatio
     public double Target { get; set; } = value;
     public bool Settled => Value == Target && _velocity == 0;
 
+    /// <summary>Gives it a shove; it swings back to the target by itself.</summary>
+    public void Push(double velocity) => _velocity += velocity;
+
     public void Step(double seconds)
     {
         const double h = 1 / 480.0; // small fixed steps keep it stable at any refresh rate

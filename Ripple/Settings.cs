@@ -35,6 +35,8 @@ public sealed class Settings : INotifyPropertyChanged
     public bool Music { get; set => Set(ref field, value); } = true;
     public bool MusicLight { get; set => Set(ref field, value); } = true;
 
+    public bool Shelf { get; set => Set(ref field, value); } = true;
+
     public bool Devices { get; set => Set(ref field, value); } = true;
     public bool LowBattery { get; set => Set(ref field, value); } = true;
     public bool PrivacyLight { get; set => Set(ref field, value); } = true;

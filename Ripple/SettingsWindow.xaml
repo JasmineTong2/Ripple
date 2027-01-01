@@ -209,6 +209,15 @@
                 </StackPanel>
 
                 <StackPanel Style="{StaticResource Page}">
+                    <TextBlock Text="文件暂存" Style="{StaticResource PageTitle}"/>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="文件暂存" Tag="把文件拖到胶囊上先放着，换个窗口再拖出来">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Shelf}"/>
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="原文件留在原处"
+                                            Tag="胶囊只记住文件的位置，不移动也不复制；拖出去时和直接拖原文件一样。退出 Ripple 后清空。"/>
+                </StackPanel>
+
+                <StackPanel Style="{StaticResource Page}">
                     <TextBlock Text="设备与隐私" Style="{StaticResource PageTitle}"/>
                     <HeaderedContentControl Style="{StaticResource Row}" Header="连接与断开" Tag="USB、蓝牙设备和耳机插拔时提示">
                         <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Devices}"/>

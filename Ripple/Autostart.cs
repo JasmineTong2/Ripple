@@ -1,3 +1,4 @@
+using System.IO;
 using Microsoft.Win32;
 
 namespace Ripple;
@@ -23,9 +24,10 @@ internal static class Autostart
         }
     }
 
-    /// <summary>Corrects the entry after the program was moved.</summary>
+    /// <summary>Corrects the entry after the program was moved. An entry that still works belongs to another copy; leave it.</summary>
     public static void Refresh()
     {
-        if (Enabled) Enabled = true;
+        using var key = Registry.CurrentUser.OpenSubKey(Run);
+        if (key?.GetValue(Name) is string command && !File.Exists(command.Trim('"'))) Enabled = true;
     }
 }

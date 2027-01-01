@@ -164,4 +164,14 @@ internal static partial class Native
 
     [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetSystemPowerStatus(out PowerStatus status);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ScreenPoint { public int X, Y; }
+
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetCursorPos(out ScreenPoint point);
+
+    [LibraryImport("user32.dll")] private static partial short GetAsyncKeyState(int key);
+
+    public static bool IsKeyDown(int key) => GetAsyncKeyState(key) < 0;
 }

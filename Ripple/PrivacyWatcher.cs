@@ -52,7 +52,7 @@ internal sealed class PrivacyWatcher : IDisposable
             // An app that crashed can stay marked as in use.
             var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(path));
             foreach (var process in processes) process.Dispose();
-            if (processes.Length > 0) users.Add(DisplayName(path));
+            if (processes.Length > 0) users.Add(ProcessInfo.Description(path) ?? Path.GetFileNameWithoutExtension(path));
         }
         return users;
     }
@@ -61,14 +61,6 @@ internal sealed class PrivacyWatcher : IDisposable
     {
         using var key = parent.OpenSubKey(name);
         return key?.GetValue("LastUsedTimeStart") is long start and not 0 && key.GetValue("LastUsedTimeStop") is 0L;
-    }
-
-    private static string DisplayName(string path)
-    {
-        string file = Path.GetFileNameWithoutExtension(path);
-        if (!File.Exists(path)) return file;
-        string? description = FileVersionInfo.GetVersionInfo(path).FileDescription;
-        return string.IsNullOrWhiteSpace(description) ? file : description.Trim();
     }
 
     public void Dispose() => _timer.Stop();

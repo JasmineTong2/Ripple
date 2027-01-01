@@ -315,6 +315,12 @@ internal sealed unsafe class FrostedBackdrop : IDisposable
         }
     }
 
+    /// <summary>A single ripple, as from something dropped onto the pill.</summary>
+    public void Drop()
+    {
+        if (!_disposed && _lightLevel > 0) StartRipple(0);
+    }
+
     /// <summary>Brings the light to a look's strength, scaled by the user's choice.</summary>
     private void Shine(HaloLook look)
     {

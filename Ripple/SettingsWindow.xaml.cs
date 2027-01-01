@@ -24,7 +24,7 @@ public partial class SettingsWindow : Window
         Navigation.ItemsSource = new[]
         {
             new Page("\uE713", "常规"), new Page("\uE790", "外观"), new Page("\uE8BD", "消息"),
-            new Page("\uE8D6", "音乐"), new Page("\uE772", "设备与隐私"), new Page("\uE946", "关于"),
+            new Page("\uE8D6", "音乐"), new Page("\uE8B7", "文件暂存"), new Page("\uE772", "设备与隐私"), new Page("\uE946", "关于"),
         };
         Navigation.SelectedIndex = 0;
     }

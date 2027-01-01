@@ -12,7 +12,7 @@
     <StartupObject>Ripple.Program</StartupObject>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
     <Authors>JasmineTong2</Authors>
-    <Version>0.9.0</Version>
+    <Version>0.10.0</Version>
     <Product>Ripple</Product>
     <AssemblyTitle>Ripple</AssemblyTitle>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

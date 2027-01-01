@@ -18,7 +18,8 @@ public partial class MainWindow : Window
     private const double ExpandedRadius = 36;
     private const double CompactHeight = 36, HoverHeight = 40, HoverExtraWidth = 16;
     private const double ClockWidth = 130, MediaWidth = 250, VolumeWidth = 210;
-    private static readonly Size Expanded = new(380, 148); // same as ExpandedView in the XAML
+    private static readonly Size Expanded = new(380, 148); // with only the head and volume rows; see ExpandedHeight
+    private const double ShelfBadgeWidth = 40;
 
     private readonly Spring _width = new(ClockWidth, 320, 0.68);
     private readonly Spring _height = new(CompactHeight, 320, 0.74);
@@ -37,6 +38,7 @@ public partial class MainWindow : Window
     private const double PrivacyExtraWidth = 16;
     private static readonly (string Key, double Opacity)[] Inks =
         [("Ink", 1), ("InkSoft", 0.76), ("InkTrack", 0.24), ("InkHover", 0.16), ("InkPressed", 0.28)];
+    private static readonly Color DarkInk = Color.FromRgb(0x14, 0x16, 0x1C);
     private ChatWatcher _chats = null!;
     private DeviceNoticeWatcher _deviceNotices = null!;
     private Notice? _notice;
@@ -58,18 +60,22 @@ public partial class MainWindow : Window
         SetInk(Colors.White, Colors.White);
         _lightness.Tick += (_, _) => AdaptToBackground();
         _clock.Tick += (_, _) => UpdateClock();
-        _collapse.Tick += (_, _) => { _collapse.Stop(); _expanded = false; Retarget(); ShowNextNotice(); };
+        _collapse.Tick += (_, _) => { _collapse.Stop(); _expanded = false; UpdateProgress(); Retarget(); ShowNextNotice(); };
         _volumeHud.Tick += (_, _) => { _volumeHud.Stop(); Retarget(); };
         _noticeTimer.Tick += (_, _) => { if (!Pill.IsMouseOver || _copied) DismissNotice(); };
         _toasts.Received += OnNotice;
         _privacy.Changed += UpdatePrivacy;
         _volume.Changed += OnVolumeChanged;
         _media.Changed += UpdateMedia;
+        _media.PlayersChanged += () => { UpdatePlayers(); Retarget(); };
+        _media.TimelineChanged += () => { UpdateProgress(); Retarget(); };
+        _progress.Tick += (_, _) => UpdateProgress();
         _fullscreen.Changed += UpdateHidden;
         UpdateClock();
         UpdateVolume();
         UpdateMedia();
         _clock.Start();
+        StartShelf();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -114,6 +120,9 @@ public partial class MainWindow : Window
         _lightness.Stop();
         _fullscreen.Dispose();
         _noticeTimer.Stop();
+        _dragWatch.Stop();
+        _dragGone.Stop();
+        _progress.Stop();
         _toasts.Dispose();
         _chats.Dispose();
         _deviceNotices.Dispose();
@@ -147,16 +156,27 @@ public partial class MainWindow : Window
         ExpandedView.IsHitTestVisible = _expanded;
 
         bool hover = Pill.IsMouseOver;
-        bool privacy = InUse;
-        double compactWidth = (volume ? VolumeWidth : media ? MediaWidth : ClockWidth) + (privacy ? PrivacyExtraWidth : 0);
-        CompactView.Margin = new Thickness(0, 0, privacy && media ? PrivacyExtraWidth : 0, 0);
+        bool privacy = InUse, shelf = _shelf.Count > 0;
+        double compactWidth = (volume ? VolumeWidth : media ? MediaWidth : ClockWidth) + (privacy ? PrivacyExtraWidth : 0) + (shelf ? ShelfBadgeWidth : 0);
+        CompactView.Margin = new Thickness(shelf ? ShelfBadgeWidth : 0, 0, privacy && media ? PrivacyExtraWidth : 0, 0);
         var noticeSize = NoticeSize;
-        _width.Target = _expanded ? Expanded.Width : notice ? noticeSize.Width : compactWidth + (hover ? HoverExtraWidth : 0);
-        _height.Target = _expanded ? Expanded.Height : notice ? noticeSize.Height : hover ? HoverHeight : CompactHeight;
+        _width.Target = _expanded ? Expanded.Width : _filesNear ? DropSize.Width : notice ? noticeSize.Width : compactWidth + (hover ? HoverExtraWidth : 0);
+        _height.Target = _expanded ? ExpandedHeight : _filesNear ? DropSize.Height : notice ? noticeSize.Height : hover ? HoverHeight : CompactHeight;
         if (_animating) return;
         _animating = true;
         _lastFrame = Stopwatch.GetTimestamp();
         CompositionTarget.Rendering += OnFrame;
+    }
+
+    private double ExpandedHeight
+    {
+        get
+        {
+            double height = Expanded.Height;
+            foreach (FrameworkElement row in new FrameworkElement[] { ProgressRow, PlayersRow, ShelfRow })
+                if (row.Visibility == Visibility.Visible) height += row.Height + row.Margin.Top + row.Margin.Bottom;
+            return height;
+        }
     }
 
     private void OnFrame(object? sender, EventArgs e)
@@ -191,13 +211,13 @@ public partial class MainWindow : Window
         if (lightness == null || light == _lightBackground || !_lightness.IsEnabled) return;
         _lightBackground = light;
         _backdrop.SetTheme(light);
-        Color dark = Color.FromRgb(0x14, 0x16, 0x1C);
-        SetInk(light ? Colors.White : dark, light ? dark : Colors.White);
+        SetInk(light ? Colors.White : DarkInk, light ? DarkInk : Colors.White);
     }
 
     /// <summary>Fades text and icons between colours. Uses new brushes, because WPF freezes the ones used in templates.</summary>
     private void SetInk(Color from, Color to)
     {
+        Resources["InkOpposite"] = new SolidColorBrush(to == Colors.White ? DarkInk : Colors.White); // text on an ink-coloured surface
         foreach (var (key, opacity) in Inks)
         {
             var brush = new SolidColorBrush(to) { Opacity = opacity };
@@ -215,10 +235,10 @@ public partial class MainWindow : Window
         Pill.CornerRadius = new CornerRadius(radius);
 
         double progress = Math.Clamp((h - HoverHeight) / (Expanded.Height - HoverHeight), 0, 1);
-        CompactView.Opacity = Math.Clamp(1 - progress * 6, 0, 1); // gone even at the height of the smallest notice
+        CompactView.Opacity = ShelfBadge.Opacity = _filesNear ? 0 : Math.Clamp(1 - progress * 6, 0, 1); // gone even at the height of the smallest notice
         // Beside the text while compact, in the corner once there is room.
         PrivacyDot.Margin = new Thickness(0, (h - 16) / 2 + (13 - (h - 16) / 2) * progress, 6 + 14 * progress, 0);
-        ExpandedView.Opacity = _notice != null ? 0 : Math.Clamp((progress - 0.45) / 0.55, 0, 1);
+        ExpandedView.Opacity = _notice != null || (_filesNear && !_expanded) ? 0 : Math.Clamp((progress - 0.45) / 0.55, 0, 1);
 
         float s = (float)VisualTreeHelper.GetDpi(this).DpiScaleX;
         _backdrop.SetPill((float)((Width - w) / 2) * s, (float)TopMargin * s, (float)w * s, (float)h * s,
@@ -241,6 +261,7 @@ public partial class MainWindow : Window
         UpdateHidden();
         UpdateMedia();
         UpdatePrivacy();
+        if (!_settings.Shelf) _shelf.Clear();
     }
 
     private void UpdateHidden() => SetHidden(_settings.HideInFullscreen && _fullscreen.IsFullscreen);
@@ -295,7 +316,7 @@ public partial class MainWindow : Window
         NoticeView.BeginAnimation(OpacityProperty,
             new DoubleAnimation(1, TimeSpan.FromMilliseconds(180)) { BeginTime = TimeSpan.FromMilliseconds(90) });
         // A code stays longer: it takes a moment to switch to where it is needed.
-        _noticeTimer.Interval = TimeSpan.FromSeconds(_notice.Code != null ? 12 : _notice.Kind == NoticeKind.Device ? 3 : _notices.Count > 0 ? 2.5 : _settings.MessageSeconds);
+        _noticeTimer.Interval = TimeSpan.FromSeconds(_notice.Code != null ? 12 : _notice.Kind is NoticeKind.Device or NoticeKind.Shelf ? 3 : _notices.Count > 0 ? 2.5 : _settings.MessageSeconds);
         _noticeTimer.Start();
         UpdateHalo();
         Retarget();
@@ -308,9 +329,10 @@ public partial class MainWindow : Window
     /// <summary>A notice comes first; without one, music gives the edge a faint light in the cover's colours.</summary>
     private void UpdateHalo() => _backdrop.SetHalo(
         _hidden ? null
+        : _filesNear ? HaloLook.Device
         : _notice != null ? _notice.Kind switch
         {
-            NoticeKind.Device => HaloLook.Device,
+            NoticeKind.Device or NoticeKind.Shelf => HaloLook.Device,
             NoticeKind.LowBattery => HaloLook.LowBattery,
             _ => HaloLook.Message with { Ripple = _settings.Ripples },
         }
@@ -381,6 +403,8 @@ public partial class MainWindow : Window
             PlayButton.IsEnabled = now.CanToggle;
             NextButton.IsEnabled = now.CanNext;
         }
+        UpdatePlayers();
+        UpdateProgress();
         if (_backdrop == null) return;
         Retarget();
         UpdateHalo();
@@ -424,8 +448,6 @@ public partial class MainWindow : Window
     private void SetVolumeFromMouse(MouseEventArgs e) =>
         _volume.SetLevel(e.GetPosition(VolumeBar).X / VolumeBar.Width);
 
-    private void VolumeRow_Down(object sender, MouseButtonEventArgs e) => e.Handled = true;
-
     private void Pill_Wheel(object sender, MouseWheelEventArgs e) =>
         _volume.SetLevel(_volume.Level + e.Delta / 120.0 * 0.02);
 
@@ -454,11 +476,18 @@ public partial class MainWindow : Window
         {
             if (_notice.Code != null) { CopyCode(_notice.Code); return; }
             string? target = _notice.Target;
+            bool opensShelf = _notice.Kind == NoticeKind.Shelf;
             DismissNotice();
             if (target != null) ShellApp.Open(target);
-            return;
+            if (!opensShelf || _notice != null) return;
         }
         _expanded = !_expanded;
+        if (_expanded)
+        {
+            _media.UpdatePlayers();
+            PruneShelf();
+        }
+        UpdateProgress();
         Retarget();
         if (!_expanded) ShowNextNotice();
     }

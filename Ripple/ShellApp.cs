@@ -11,11 +11,12 @@ namespace Ripple;
 /// <summary>Icon and launch for an app known by exe path or by shell:AppsFolder\id.</summary>
 internal static partial class ShellApp
 {
-    public static ImageSource? GetIcon(string target, int size)
+    /// <param name="preview">Show the content of pictures and videos instead of the icon of their type.</param>
+    public static ImageSource? GetIcon(string target, int size, bool preview = false)
     {
         if (FindItem(target) is not { } item) return null;
-        const int iconOnly = 4;
-        if (item.GetImage(new ImageSize { Width = size, Height = size }, iconOnly, out nint bitmap) != 0) return null;
+        const int iconOnly = 4, biggerAllowed = 1;
+        if (item.GetImage(new ImageSize { Width = size, Height = size }, preview ? biggerAllowed : iconOnly, out nint bitmap) != 0) return null;
         try
         {
             var image = Imaging.CreateBitmapSourceFromHBitmap(bitmap, 0, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
@@ -24,6 +25,10 @@ internal static partial class ShellApp
         }
         finally { Native.DeleteObject(bitmap); }
     }
+
+    /// <summary>The name Windows shows for it, or null if it does not exist.</summary>
+    public static string? GetName(string target) =>
+        FindItem(target) is IShellItem2 item && item.GetDisplayName(0, out string? name) == 0 ? name : null;
 
     /// <summary>Brings the running app to the front, or starts it if it has no window.</summary>
     public static void Open(string target)
@@ -74,11 +79,11 @@ internal static partial class ShellApp
     [StructLayout(LayoutKind.Sequential)]
     private struct PropertyKey { public Guid Format; public int Id; }
 
-    // Only GetString is used; the methods before it keep its place in the table.
+    // The methods without parameters are not used; they keep the others in their place in the table.
     [ComImport, Guid("7e9fb0d3-919f-4307-ab2e-9b1860310c93"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IShellItem2
     {
-        void BindToHandler(); void GetParent(); void GetDisplayName(); void GetAttributes(); void Compare();
+        void BindToHandler(); void GetParent(); [PreserveSig] int GetDisplayName(uint form, [MarshalAs(UnmanagedType.LPWStr)] out string? name); void GetAttributes(); void Compare();
         void GetPropertyStore(); void GetPropertyStoreWithCreateObject(); void GetPropertyStoreForKeys();
         void GetPropertyDescriptionList(); void Update(); void GetProperty(); void GetCLSID(); void GetFileTime(); void GetInt32();
         [PreserveSig] int GetString(in PropertyKey key, [MarshalAs(UnmanagedType.LPWStr)] out string? value);

@@ -1,6 +1,6 @@
 namespace Ripple;
 
-internal enum NoticeKind { Message, Device, LowBattery }
+internal enum NoticeKind { Message, Device, LowBattery, Shelf }
 
 /// <summary>Something to show on the island for a few seconds.</summary>
 /// <param name="Target">Shell name of the app to open on click: an exe path or shell:AppsFolder\id.</param>
